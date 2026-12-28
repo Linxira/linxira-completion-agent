@@ -18,6 +18,7 @@ def catalog() -> dict:
         "release": "test",
         "sources": [
             {"id": "arch", "name": {"en": "Arch"}, "trust": "distribution", "userOptInRequired": False},
+            {"id": "linxira", "name": {"en": "Linxira"}, "trust": "distribution", "userOptInRequired": False},
             {"id": "aur", "name": {"en": "AUR"}, "trust": "user-opt-in", "userOptInRequired": True},
         ],
         "categories": [],
@@ -274,6 +275,47 @@ class CompletionTests(unittest.TestCase):
         item = next(item for item in plan.items if item.id == "component-nushell")
         self.assertTrue(item.executable)
         self.assertIn("after first boot", item.reason)
+
+    def test_online_only_linxira_component_is_executable_after_first_boot(self) -> None:
+        document = catalog()
+        document["bundles"][0]["children"].append({"id": "component-bio-sdk", "role": "optional"})
+        document["components"].append({
+            "id": "component-bio-sdk",
+            "kind": "component",
+            "name": {"en": "Bio SDK"},
+            "description": {"en": "First-party tool"},
+            "provider": "pacman",
+            "source": "linxira",
+            "artifact": {"type": "package", "ids": ["linxira-bio-sdk"]},
+            "license": {"spdx": "AGPL-3.0-or-later", "requiresAcceptance": False},
+            "review": {"status": "reviewed"},
+            "availability": {
+                "status": "available",
+                "channel": "default",
+                "architectures": ["x86_64"],
+                "offlinePolicy": "online-only",
+            },
+            "sizeMiB": 350,
+        })
+        self.catalog_path.write_text(json.dumps(document), encoding="utf-8")
+        digest = hashlib.sha256(self.catalog_path.read_bytes()).hexdigest()
+        receipt = json.loads(self.receipt_path.read_text(encoding="utf-8"))
+        receipt["catalogSha256"] = digest
+        receipt["selectionDocument"]["catalogSha256"] = digest
+        receipt["selectedLeafIds"].append("component-bio-sdk")
+        receipt["pendingItems"].append("component-bio-sdk")
+        receipt["deferredItems"].append("component-bio-sdk")
+        receipt["itemStatuses"].append(
+            {"id": "component-bio-sdk", "status": "explicitly-deferred"}
+        )
+        receipt["selectionDocument"]["selectedLeafIds"].append("component-bio-sdk")
+        self.receipt_path.write_text(json.dumps(receipt), encoding="utf-8")
+        plan = load_completion_plan(self.catalog_path, self.receipt_path)
+        item = next(item for item in plan.items if item.id == "component-bio-sdk")
+        self.assertTrue(item.executable)
+        self.assertIn("signed Linxira repository", item.reason)
+        selection = build_selection(plan)
+        self.assertEqual(selection["sourceRequirements"], ["linxira"])
 
 if __name__ == "__main__":
     unittest.main()

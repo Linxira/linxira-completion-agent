@@ -186,7 +186,7 @@ def load_completion_plan(catalog_path: Path, receipt_path: Path, *, locale: str 
         user_opt_in = source.get("userOptInRequired") is True
         offline_policy = availability.get("offlinePolicy", "included")
         installable = (
-            kind in {"application", "component"} and provider == "pacman" and source_id == "arch"
+            kind in {"application", "component"} and provider == "pacman" and source_id in {"arch", "linxira"}
             and availability.get("status") == "available"
             and availability.get("channel") == "default"
             and "x86_64" in availability.get("architectures", [])
@@ -209,10 +209,14 @@ def load_completion_plan(catalog_path: Path, receipt_path: Path, *, locale: str 
         elif user_opt_in:
             repository_change = f"Enable {source_id} (provider not implemented)"
         if completion_eligible:
-            reason = "Installs from the official Arch repository after first boot"
+            reason = (
+                "Installs from the official Arch repository after first boot"
+                if source_id == "arch"
+                else "Installs from the signed Linxira repository after first boot"
+            )
         elif operation_dependencies:
             reason = "Deferred until the required reviewed system operation is implemented"
-        elif kind in {"component", "operation"} and provider == "pacman" and source_id == "arch":
+        elif kind in {"component", "operation"} and provider == "pacman" and source_id in {"arch", "linxira"}:
             reason = "Deferred until the required provider and review contract is implemented"
         elif kind == "desktop":
             reason = "Desktop environments are selected and installed only by the installer"
